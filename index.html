@@ -55,7 +55,7 @@ input{background:#0d1727;color:#fff;border:1px solid #455d7d;border-radius:10px;
 <section id="intro"><div class="card"><div id="prof"></div><div class="muted" id="onl" style="margin-top:6px"></div></div>
 <div id="editor" class="card hidden"><h2>โปรไฟล์</h2><input id="nameIn" maxlength="16" placeholder="ชื่อผู้เล่น (สูงสุด 16 ตัวอักษร)"><div class="avg" id="avg"></div><button onclick="saveProf()">บันทึกโปรไฟล์</button></div>
 <div class="card"><h2>🎨 สีลูกบอลของคุณ</h2><div class="row"><div class="orb po" id="orbPrev" style="position:relative;flex:none"></div><div class="pal" id="pal"></div></div></div>
-<div class="card"><h2>ล็อบบี้ — เลือกโหมด</h2><div class="modes"><button onclick="begin(false)">⚔️ เล่นเดี่ยว<br><small>5 รอบ สู้บอท</small></button><button onclick="queueOnline('casual')">🌐 ออนไลน์สุ่มห้อง<br><small>จับคู่สุ่ม ไม่นับแรงค์</small></button><button onclick="queueOnline('ranked')">🏅 แรงค์<br><small>ชนะ +20 / แพ้ -15</small></button><button class="alt" onclick="showBoard()">📊 ตารางคะแนน</button></div><div class="muted" id="lobbyMsg" style="margin-top:8px">ออนไลน์: เล่นครบ 5 รอบกับผู้เล่นจริง สุ่มพร้อมกัน (ต้องกดทั้งสองฝ่าย) ผลของใครของมัน • แรงค์: ออกก่อนจบ = แพ้ ลบแต้ม</div></div>
+<div class="card"><h2>ล็อบบี้ — เลือกโหมด</h2><div class="modes"><button onclick="begin(false)">⚔️ เล่นเดี่ยว<br><small>5 รอบ สู้บอท</small></button><button onclick="queueOnline('casual')">🌐 ออนไลน์สุ่มห้อง<br><small>จับคู่สุ่ม ไม่นับแรงค์</small></button><button onclick="queueOnline('ranked')">🏅 แรงค์<br><small>ชนะ +20 / แพ้ -15</small></button><button class="alt" onclick="showBoard()">📊 ตารางคะแนน</button></div><div class="muted" id="lobbyMsg" style="margin-top:8px">ออนไลน์: เล่นครบ 5 รอบกับผู้เล่นจริง ต่างคนต่างสุ่ม (ไม่กดภายใน 5 วินาทีจะสุ่มอัตโนมัติ) สุ่มครบทั้งสองฝ่ายแล้วจึงเริ่มต่อสู้ • แรงค์: ออกก่อนจบ = แพ้ ลบแต้ม</div></div>
 <div id="board" class="card hidden"><h2>🏅 ตารางคะแนนแรงค์</h2><div id="boardL" class="muted">กำลังโหลด…</div></div></section>
 <section id="game" class="hidden">
 <div class="card"><div class="row between"><h2 id="round">R1 — สร้างตัวละคร</h2><span class="row"><button class="alt hidden" id="ffBtn" onclick="cancelOnline(this)">🏳️ ยอมแพ้</button><span class="tag" id="step">เตรียมสุ่ม</span></span></div></div>
@@ -127,13 +127,14 @@ function cellEl(items,i){let nm=items[i][0],c=TI.includes(nm)?TC[ti(nm)]:REELC[i
 function drawReel(items){let K=rand(34,42),L=K+8,h='';for(let n=0;n<L;n++)h+=cellEl(items,wIdx(items));
 let st=$("strip"),W=$("reel").clientWidth;st.style.transition="none";st.innerHTML=h;st.style.transform=`translateX(${W/2-(2*CP+CW/2)}px)`;void st.offsetWidth;st.style.transition="";REEL={K,items}}
 function runNext(){if(S.online&&ended)return;if(!queue.length){statRender();S.online?onlineBuilt():startBattle();return}current=queue.shift();
-$("wheelPanel").classList.remove("hidden");$("battle").classList.add("hidden");setTheme('wheel');$("wheelTitle").textContent=current.title;$("result").textContent="รอกดสุ่ม";$("spinBtn").textContent="เริ่มสุ่ม";$("spinBtn").disabled=false;mode="spin";
+$("wheelPanel").classList.remove("hidden");$("battle").classList.add("hidden");setTheme('wheel');$("wheelTitle").textContent=current.title;$("result").textContent="รอกดสุ่ม";$("spinBtn").textContent="เริ่มสุ่ม";$("spinBtn").disabled=false;mode="spin";if(S.online){KA=1;armAuto()}
 $("step").textContent="เหลืออีก "+(queue.length+1)+" รายการ";drawReel(current.items);let tot=current.items.reduce((a,x)=>a+x[1],0);$("wheelLabels").textContent=current.items.map(x=>x[0]+" "+pct(x[1],tot)).join(" • ");updOpp()}
-function spin(){if(spinning||!current)return;
-if(S.online){if(syncWait||!gameOn||ended)return;SN++;syncWait=SN;waitSince=Date.now();$("spinBtn").disabled=true;$("spinBtn").textContent="รอคู่ต่อสู้กดสุ่ม…";$("result").textContent="กดแล้ว — รอคู่ต่อสู้";if(RM)RM[AMHOST?'hr':'gr']=SN;sendRdy(SN);updOpp();checkSync();return}
-doSpin()}
+let autoT=0,built=0,KA=0;/* autoT=นับถอยหลังสุ่มอัตโนมัติ • built=รอบที่เราสุ่มครบแล้วและรออีกฝ่าย • KA=ให้ส่ง heartbeat ต่อ */
+function armAuto(){clearInterval(autoT);if(!S.online)return;let n=5;$("spinBtn").textContent="เริ่มสุ่ม ("+n+")";
+autoT=setInterval(()=>{if(spinning||ended||!current){clearInterval(autoT);return}n--;if(n<=0){clearInterval(autoT);spin()}else $("spinBtn").textContent="เริ่มสุ่ม ("+n+")"},1000)}
+function spin(){if(spinning||!current)return;clearInterval(autoT);if(S.online&&(!gameOn||ended))return;doSpin()}
 function sendRdy(n,t=0){let k=AMHOST?'hr':'gr';DB.doc('rooms/'+RID).update({[k]:n}).catch(()=>{if(t<6&&!ended)setTimeout(()=>sendRdy(n,t+1),1500)})}
-function checkSync(){if(syncWait&&RM&&(RM.hr||0)>=syncWait&&(RM.gr||0)>=syncWait&&!spinning){syncWait=0;waitSince=Date.now();doSpin()}}
+function checkSync(){if(built&&RM&&!ended&&(RM.hr||0)>=built&&(RM.gr||0)>=built){built=0;startOnlineBattle()}}
 function doSpin(){spinning=true;$("spinBtn").disabled=true;$("spinBtn").textContent="กำลังสุ่ม…";spinSound();let it=current.items,wi=wIdx(it,RG()),K=REEL.K,st=$("strip"),W=$("reel").clientWidth;
 st.children[K].outerHTML=cellEl(it,wi);let x=W/2-(K*CP+CW/2)+(Math.random()*2-1)*CW*.35;st.style.transform=`translateX(${x}px)`;
 setTimeout(()=>{let c=it[wi][0];st.children[K].classList.add("win");current.onResult(c,wi);$("result").textContent="ผลที่ได้: "+c;$("step").textContent="สุ่มสำเร็จ";statRender();winSound();spinning=false;setTimeout(runNext,1300)},4400)}
@@ -178,7 +179,7 @@ if(p.hp<=0||e.hp<=0||B.turn>=70)return endBattle();timer=setTimeout(step,B.fast?
 function skip(){if(!B||B.over)return;B.fast=true;$("skipBtn").disabled=true;clearTimeout(timer);step()}
 function endBattle(){B.over=true;let{p,e}=B,win=B.online?onlineWin(p,e):(e.hp<=0&&p.hp>0||(p.hp>0&&e.hp>0&&p.hp/p.max>=e.hp/e.max&&B.turn>=70));if(win)S.wins++;upd();koFx(win);endJingle(win);
 log(win?`🏆 ชนะรอบ R${S.round}!`:`💀 แพ้รอบ R${S.round}`);$("battlemsg").textContent=win?"ชนะ!":"แพ้";$("step").textContent=win?"ชนะ":"แพ้";win?winSound():tone(110,.5,"sawtooth",.06);
-$("nextBtn").textContent=S.round>=5?"ดูผลสรุป":"ไปยังรอบถัดไป";$("nextWrap").classList.remove("hidden");if(B.online&&S.round>=5)markFin()}
+$("nextBtn").textContent=S.round>=5?"ดูผลสรุป":"ไปยังรอบถัดไป";$("nextWrap").classList.remove("hidden");KA=0;if(B.online&&S.round>=5)markFin()}
 function nextRound(){if(S.round>=5)return S.online?finishOnline():finish();if(S.online&&ended)return;S.round++;prepareRound()}
 function finish(){setTheme('lobby');$("battle").classList.add("hidden");$("final").classList.remove("hidden");$("step").textContent="จบเกม";let r=["ผู้พ่ายแพ้","มือใหม่","นักสู้","ผู้กล้า","ยอดนักรบ","ราชันแห่งสนาม"][S.wins];
 $("finalText").innerHTML=`<p><b style="color:var(--gold);font-size:20px">${r}</b> — ชนะ ${S.wins}/5 รอบ</p><p class="muted">เผ่า: ${S.race.tier} • ${S.race.name}<br>พลัง: ${S.power?.name||"—"} • พร: ${S.blessing?.name||"—"}<br>${statNames.map((n,i)=>n+": "+LV[i][S.stats[i]]).join("<br>")}<br>ความสามารถ: ${S.owned.map(o=>o.name+" Lv."+o.lv).join(", ")}</p>`}
@@ -361,7 +362,7 @@ async function scanMerge(){if(merging||!AMHOST||building)return;merging=true;try
 c=rs.docs.filter(d=>{let x=d.data();return d.id<RID&&x.mode===MODE&&x.host!==UID&&now-x.hb<30000}).sort((a,b)=>a.id<b.id?-1:1);if(building)return;
 for(const d of c){let r=await DB.doc('joins/'+d.id).acquire({holder:UID,ttlMs:900000});if(r.acquired){if(building)return;let old=RID;RID=d.id;AMHOST=false;HS='';RM=null;
 await DB.doc('rooms/'+RID).update(joinData());DB.doc('rooms/'+old).delete().catch(()=>{});listen();return}}}catch(e){}finally{merging=false}}
-function startHb(){clearInterval(hbT);hbT=setInterval(()=>{if(Date.now()-lastAct<90000||syncWait||!gameOn)DB.doc('rooms/'+RID).update(AMHOST?{hb:SV}:{gb:SV}).catch(()=>{});if(AMHOST&&!building&&(!RM||RM.status==='open'))scanMerge()},10000);clearInterval(wdT);wdT=setInterval(watch,1000)}
+function startHb(){clearInterval(hbT);hbT=setInterval(()=>{if(Date.now()-lastAct<90000||KA||!gameOn)DB.doc('rooms/'+RID).update(AMHOST?{hb:SV}:{gb:SV}).catch(()=>{});if(AMHOST&&!building&&(!RM||RM.status==='open'))scanMerge()},10000);clearInterval(wdT);wdT=setInterval(watch,1000)}
 function listen(){try{RU&&RU()}catch(e){}RU=DB.doc('rooms/'+RID).onSnapshot(s=>{if(s.exists)onRoom(s.data());else if(!building&&!ended)wait('ห้องถูกยกเลิก','กดยกเลิกเพื่อกลับล็อบบี้แล้วลองใหม่')},e=>wait('เชื่อมต่อห้องไม่สำเร็จ',(e&&e.code)||'ตรวจสอบกฎ Firestore'))}
 function trackOpp(r){let ov=AMHOST?r.gb:r.hb;if(ov!==lastOv){lastOv=ov;lastSeen=Date.now()}}
 function onRoom(r){RM=r;
@@ -380,16 +381,16 @@ SEED=hsh(hs+'|'+gs);let oid=String(AMHOST?r.guest:r.host);MYS=hsh(SEED+':'+UID);
 let hc=okCol(r.hc)?r.hc.toLowerCase():'#168ce5',gc=okCol(r.gc)?r.gc.toLowerCase():'#e53935';if(hc===gc){let i=PAL.indexOf(gc);gc=i>=0?PAL[(i+1)%PAL.length]:PAL.find(c=>c!==hc)}
 myCol=AMHOST?hc:gc;oppCol=AMHOST?gc:hc;
 let on=String((AMHOST?r.gn:r.hn)||'').slice(0,16)||'คู่ต่อสู้',oa=AMHOST?r.ga:r.ha;OPP={name:on,av:AVS.includes(oa)?oa:'🙂'};
-SN=0;syncWait=0;RG=seeded(MYS);begin(true);$('round').textContent='R1 — สร้างตัวละคร • ปะทะ '+on}
-function updOpp(){let el=$('oppStat');if(!el)return;if(!S.online||!RM||!building||ended){el.textContent='';return}let oc=(AMHOST?RM.gr:RM.hr)||0,need=syncWait||SN+1,ok=oc>=need;
-el.textContent=OPP.name+': '+(syncWait?(ok?'✅ กดแล้ว กำลังสุ่มพร้อมกัน':'⏳ ยังไม่กดสุ่ม — รออยู่'):(ok?'✅ พร้อมแล้ว — รอคุณกดสุ่ม':'⏳ ต้องกดสุ่มพร้อมกันทั้งสองฝ่าย'))}
+built=0;KA=1;RG=seeded(MYS);begin(true);$('round').textContent='R1 — สร้างตัวละคร • ปะทะ '+on}
+function updOpp(){let el=$('oppStat');if(!el)return;if(!S.online||!RM||!building||ended){el.textContent='';return}let oc=(AMHOST?RM.gr:RM.hr)||0;
+el.textContent=OPP.name+': '+(oc>=S.round?'✅ สุ่มครบรอบนี้แล้ว':'🎡 กำลังสุ่ม…')}
 /* ----- แต้มแรงค์: หักทันทีเมื่อเริ่มแมตช์ ชนะแล้วคืน+20 → ออกก่อนจบ = แพ้ ----- */
 async function penalize(){if(MODE!=='ranked'||ME.pend)return;let d=Math.min(15,ME.rating);ME.rating-=d;ME.l++;ME.pend={r:RID,d};renderProf();await saveMe()}
 async function settle(win,text){if(settled!==null)return settled;let ranked=MODE==='ranked',msg;
 if(ranked&&ME.pend){let d=+ME.pend.d||0;if(win){ME.rating+=d+20;ME.l=Math.max(0,ME.l-1);ME.w++}ME.pend=null;msg=win?`แรงค์ +20 → ${ME.rating} (${tier(ME.rating)})`:`แรงค์ -${d} → ${ME.rating} (${tier(ME.rating)})`;renderProf();await saveMe()}
 else msg=ranked?'แรงค์: ไม่พบข้อมูลการหักแต้ม':'แมตช์ธรรมดา ไม่นับแรงค์';
 settled=(text?text+' ':'')+msg;return settled}
-const stopNet=()=>{clearInterval(hbT);clearInterval(wdT);clearTimeout(timer);if(B)B.over=true};
+const stopNet=()=>{clearInterval(hbT);clearInterval(wdT);clearInterval(autoT);clearTimeout(timer);if(B)B.over=true};
 const showEnd=html=>{['battle','wheelPanel','wait'].forEach(i=>$(i).classList.add('hidden'));$('ffBtn').classList.add('hidden');$('final').classList.remove('hidden');$('step').textContent='จบเกม';$('finalText').innerHTML=html};
 async function finishFF(win){stopNet();setTheme('lobby');let t=await settle(win,win?'คู่ต่อสู้ออกจากเกมหรือหายไปนานเกินไป — คุณชนะโดยปริยาย':'คุณถูกปรับแพ้ เพราะออกจากเกมหรือหายไปนานเกินไป');showEnd(`<p><b style="color:var(--gold);font-size:20px">${win?'🏆 คุณชนะ':'💀 คุณแพ้'}</b></p><p>${esc(t)}</p>`)}
 async function finishOnline(){if(ended)return;ended=true;stopNet();let win=S.wins>=3,t=await settle(win,'');setTheme('lobby');
@@ -404,8 +405,8 @@ if(ov!==lastOv){lastOv=ov;lastSeen=Date.now();ffBusy=false;return}
 await DB.doc('rooms/'+RID).update({ff:AMHOST?'g':'h'})}catch(e){setTimeout(()=>{ffBusy=false},5000);return}
 ended=true;finishFF(true)}
 /* ----- ต่อสู้ออนไลน์: คำนวณตัวละครของทั้งสองฝ่ายจาก seed เอง แล้วจำลองการต่อสู้ด้วย seed เดียวกัน ----- */
-function onlineBuilt(){startOnlineBattle()}
-function startOnlineBattle(){let rd=S.round,me=simBuild(MYS,rd),op=simBuild(OPS,rd);
+function onlineBuilt(){KA=1;built=S.round;if(RM)RM[AMHOST?'hr':'gr']=built;sendRdy(built);$('wheelPanel').classList.add('hidden');wait('สุ่มครบแล้ว!','รอ '+OPP.name+' สุ่มให้ครบ แล้วจะเริ่มต่อสู้อัตโนมัติ');checkSync()}
+function startOnlineBattle(){KA=1;let rd=S.round,me=simBuild(MYS,rd),op=simBuild(OPS,rd);
 let p=mkChar(me,'คุณ',ME.av,myCol,AMHOST),e=mkChar(op,OPP.name,OPP.av,oppCol,!AMHOST);p.nm=ME.name||'คุณ';e.nm=OPP.name;rnd=seeded(hsh(SEED+':b'+rd));
 $('wheelPanel').classList.add('hidden');$('wait').classList.add('hidden');$('battle').classList.remove('hidden');$('nextWrap').classList.add('hidden');$('skipBtn').disabled=false;$('bround').textContent='R'+rd;$('round').textContent='R'+rd+' — ปะทะ '+OPP.name;$('step').textContent='กำลังสู้';$('battlelog').innerHTML='';$('battlemsg').textContent='ต่อสู้อัตโนมัติ';
 launch(p,e,OPP.name);B.online=true;log('คู่ต่อสู้: '+op.race.tier+' • '+op.race.name+' • ความสามารถ: '+op.owned.map(o=>o.name+' Lv.'+o.lv).join(', '))}
